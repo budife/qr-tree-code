@@ -128,7 +128,7 @@ button { font: inherit; color: inherit; }
 
 .weather-controls {
   position: absolute;
-  top: calc(14px + env(safe-area-inset-top, 0px));
+  top: calc(16px + env(safe-area-inset-top, 0px));
   left: 50%;
   transform: translateX(-50%);
   z-index: 3;
@@ -149,9 +149,11 @@ button { font: inherit; color: inherit; }
   pointer-events: none;
 }
 
-/* Narrow screens: the brand fills the top-left, so drop below it. */
-@media (max-width: 520px) {
-  .weather-controls { top: calc(62px + env(safe-area-inset-top, 0px)); }
+/* Wide screens have room for a slightly higher pill; narrow ones sit at 16px.
+   The pill is centred, so it clears the corner brand and info button at every
+   width without dropping below them. */
+@media (min-width: 900px) {
+  .weather-controls { top: calc(20px + env(safe-area-inset-top, 0px)); }
 }
 
 .weather {

@@ -28,6 +28,7 @@ function getRandomSpecies(): SpeciesId {
 export default function App() {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const dockRef = useRef<HTMLDivElement>(null);
+  const weatherRef = useRef<HTMLDivElement>(null);
   const sceneRef = useRef<import('./scene').QrTreeScene | null>(null);
   const ambienceRef = useRef<Ambience | null>(null);
 
@@ -76,8 +77,11 @@ export default function App() {
         scene.setRain(cfg.weather === 'rain');
         const dock = dockRef.current;
         if (dock) scene.setDockHeight(dock.getBoundingClientRect().height);
+        const weather = weatherRef.current;
+        if (weather) scene.setTopClearance(weather.getBoundingClientRect().bottom);
 
         window.addEventListener('orientationchange', onResize);
+        window.addEventListener('resize', onResize);
         ro = new ResizeObserver(onResize);
         ro.observe(canvasRef.current);
       } catch (error) {
@@ -88,6 +92,7 @@ export default function App() {
     return () => {
       cancelled = true;
       window.removeEventListener('orientationchange', onResize);
+      window.removeEventListener('resize', onResize);
       ro?.disconnect();
       scene?.dispose();
       sceneRef.current = null;
@@ -121,6 +126,17 @@ export default function App() {
     const el = dockRef.current;
     if (!el) return;
     const report = () => sceneRef.current?.setDockHeight(el.getBoundingClientRect().height);
+    report();
+    const ro = new ResizeObserver(report);
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, []);
+
+  // Report how far the top pill reaches, so the crown is framed below it.
+  useEffect(() => {
+    const el = weatherRef.current;
+    if (!el) return;
+    const report = () => sceneRef.current?.setTopClearance(el.getBoundingClientRect().bottom);
     report();
     const ro = new ResizeObserver(report);
     ro.observe(el);
@@ -258,6 +274,7 @@ export default function App() {
       )}
 
       <WeatherControls
+        controlsRef={weatherRef}
         mode={mode}
         rainOn={weather === 'rain'}
         fireOn={fireOn}

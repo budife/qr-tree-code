@@ -7,7 +7,8 @@ import { buildWeather, type Weather, type WeatherType } from './weather';
 import { CELL, HEDGE_RING, ISO_AZIMUTH, ISO_ELEVATION, TOP_ELEVATION } from './constants';
 import { clamp01, lerp, easeInOutCubic } from './rng';
 import { shouldRenderFrame, shouldUpdateCamera } from '../lib/frame';
-import { fitView } from '../lib/framing';
+import { fitView, measureIsoExtent, type Vec3 } from '../lib/framing';
+import { baseCorners } from '../lib/framing';
 import type { Palette } from './palette';
 import { SPECIES, type Species, type SpeciesId } from './species';
 
@@ -56,6 +57,8 @@ export class QrTreeScene {
   private rimUnits = 40;
   /** Height of the control dock in CSS px, reported by the UI. */
   private dockPx = 200;
+  /** Height of the top floating controls in CSS px, reported by the UI. */
+  private topPx = 64;
 
   private canvas: HTMLCanvasElement;
 
@@ -133,7 +136,7 @@ export class QrTreeScene {
 
     const rim = (this.qr.plot + HEDGE_RING * 2) * CELL;
     this.rimUnits = rim;
-    this.measureIsoFraming(rim);
+    this.measureIsoFraming();
 
     const shadowExtent = rim * 0.8;
     const cam = this.key.shadow.camera;
@@ -154,52 +157,36 @@ export class QrTreeScene {
 
   /**
    * Measures the scene's screen-space extent at the isometric angle by
-   * projecting the plot corners and the canopy's bounding box onto the camera's
-   * own screen axes.
+   * projecting the plot slab corners and the real foliage points onto the
+   * camera's own screen axes.
    *
-   * It records the content's midpoint as well as its size. Sizing around an
-   * assumed target instead leaves an asymmetric canopy visibly off-centre.
+   * Using actual leaf positions (not a stand-in cylinder) keeps tall crowns
+   * from being clipped while avoiding the dead space a conservative box adds.
+   * The measured midpoint is the camera target so the crown and base balance.
    */
-  private measureIsoFraming(rim: number) {
-    // Frame the *plot only* (QR base plane) so its screen size/position
-    // stays identical across species. The tree simply sits in the centre.
-    const dir = new THREE.Vector3(
-      Math.cos(ISO_ELEVATION) * Math.sin(ISO_AZIMUTH),
-      Math.sin(ISO_ELEVATION),
-      Math.cos(ISO_ELEVATION) * Math.cos(ISO_AZIMUTH),
-    ).normalize();
-    const forward = dir.clone().negate();
-    const right = new THREE.Vector3().crossVectors(forward, new THREE.Vector3(0, 1, 0)).normalize();
-    const up = new THREE.Vector3().crossVectors(right, forward).normalize();
+  private measureIsoFraming() {
+    const { leaves, leafScales, branches } = this.canopy.model;
+    const points: Vec3[] = baseCorners(this.rimUnits / 2, 0.9);
+    const maxLeaf = leafScales.reduce((m, s) => Math.max(m, s), 0.5);
+    const pad = maxLeaf * 0.5;
 
-    const half = rim / 2;
-    const points: THREE.Vector3[] = [
-      new THREE.Vector3(-half, 0, -half),
-      new THREE.Vector3(half, 0, -half),
-      new THREE.Vector3(-half, 0, half),
-      new THREE.Vector3(half, 0, half),
-    ];
-
-    let wMin = Infinity;
-    let wMax = -Infinity;
-    let vMin = Infinity;
-    let vMax = -Infinity;
-    for (const pt of points) {
-      const w = pt.dot(right);
-      const v = pt.dot(up);
-      wMin = Math.min(wMin, w);
-      wMax = Math.max(wMax, w);
-      vMin = Math.min(vMin, v);
-      vMax = Math.max(vMax, v);
+    for (let i = 0; i < leaves.length; i++) {
+      const l = leaves[i];
+      points.push(
+        [l.x - pad, l.y - pad, l.z - pad],
+        [l.x + pad, l.y + pad, l.z + pad],
+      );
+    }
+    // Bare twigs can poke past the foliage, so the branch tips count too.
+    for (const b of branches) {
+      points.push([b.end.x, b.end.y, b.end.z]);
     }
 
-    this.isoHalfW = (wMax - wMin) / 2;
-    this.isoHalfV = (vMax - vMin) / 2;
-    // A world point that projects to the middle of the plot.
-    this.isoCenter
-      .set(0, 0, 0)
-      .addScaledVector(right, (wMin + wMax) / 2)
-      .addScaledVector(up, (vMin + vMax) / 2);
+    const extent = measureIsoExtent(points, ISO_ELEVATION, ISO_AZIMUTH, pad);
+
+    this.isoHalfW = extent.halfW;
+    this.isoHalfV = extent.halfV;
+    this.isoCenter.set(extent.center[0], extent.center[1], extent.center[2]);
   }
 
   private teardown() {
@@ -234,6 +221,15 @@ export class QrTreeScene {
     const next = Math.max(0, px);
     if (Math.abs(next - this.dockPx) < 1) return;
     this.dockPx = next;
+    this.dirty = true;
+    this.updateCamera(true);
+  }
+
+  /** Reserve the top area occupied by the floating weather/action pill. */
+  setTopClearance(px: number) {
+    const next = Math.max(0, px);
+    if (Math.abs(next - this.topPx) < 1) return;
+    this.topPx = next;
     this.dirty = true;
     this.updateCamera(true);
   }
@@ -307,15 +303,17 @@ export class QrTreeScene {
     const w = this.canvas.clientWidth || 1;
     const h = this.canvas.clientHeight || 1;
     const aspect = w / h;
-    const viewport = { width: w, height: h, dockPx: this.dockPx };
+    const viewport = { width: w, height: h, dockPx: this.dockPx, topPx: this.topPx };
 
     // Both framings use one fit, so a denser QR (larger rim) is simply framed
-    // from further away instead of growing on screen.
-    const fit = (halfW: number, halfV: number) => fitView(halfW, halfV, viewport);
+    // from further away instead of growing on screen. The iso fit includes the
+    // canopy height; the top-down fit only needs the plot footprint.
+    const fit = (halfW: number, halfV: number, topPx = this.topPx) =>
+      fitView(halfW, halfV, { ...viewport, topPx });
 
     const isoFit = fit(this.isoHalfW, this.isoHalfV);
     const halfRim = this.rimUnits / 2;
-    const topFit = fit(halfRim, halfRim);
+    const topFit = fit(halfRim, halfRim, 0);
 
     const half = lerp(isoFit.half, topFit.half, t);
     const shift = lerp(isoFit.shift, topFit.shift, t);

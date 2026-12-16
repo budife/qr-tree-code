@@ -1,6 +1,8 @@
+import type { RefObject } from 'react';
 import type { ViewMode } from '../scene';
 
 interface WeatherControlsProps {
+  controlsRef: RefObject<HTMLDivElement | null>;
   mode: ViewMode;
   rainOn: boolean;
   fireOn: boolean;
@@ -10,6 +12,7 @@ interface WeatherControlsProps {
 }
 
 export function WeatherControls({
+  controlsRef,
   mode,
   rainOn,
   fireOn,
@@ -20,6 +23,7 @@ export function WeatherControls({
   return (
     /* Weather only applies to the tree view, so the toggle fades out with it. */
     <div
+      ref={controlsRef}
       className={`weather-controls${mode === 'code' ? ' weather-controls--hidden' : ''}`}
       role="group"
       aria-label="Cuaca"
