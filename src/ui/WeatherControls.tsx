@@ -1,5 +1,6 @@
 import type { RefObject } from 'react';
 import type { ViewMode } from '../scene';
+import { FireIcon, RainIcon } from './icons';
 
 interface WeatherControlsProps {
   controlsRef: RefObject<HTMLDivElement | null>;
@@ -36,7 +37,7 @@ export function WeatherControls({
         aria-pressed={rainOn}
         onClick={onToggleRain}
       >
-        <span aria-hidden="true">🌧</span>
+        <RainIcon />
       </button>
       <button
         className="weather"
@@ -46,7 +47,7 @@ export function WeatherControls({
         aria-disabled={fireLocked}
         onClick={onFireClick}
       >
-        <span aria-hidden="true">🔥</span>
+        <FireIcon />
       </button>
     </div>
   );

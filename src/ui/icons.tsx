@@ -6,6 +6,26 @@ const stroke = {
   strokeLinejoin: 'round' as const,
 };
 
+export const RainIcon = () => (
+  <svg width="22" height="22" viewBox="0 0 24 24" aria-hidden="true" {...stroke}>
+    <path d="M20 16.58A5 5 0 0 0 18 7h-1.26A8 8 0 1 0 4 15.25" />
+    <path d="M16 13v8M12 13v8M8 13v8" />
+  </svg>
+);
+
+export const FireIcon = () => (
+  <svg width="22" height="22" viewBox="0 0 24 24" aria-hidden="true" {...stroke}>
+    <path d="M8.5 14.5A2.5 2.5 0 0 0 11 12c0-1.38-.5-2-1-3-1.072-2.143-.224-4.054 2-6 .5 2.5 2 4.9 4 6.5 2 1.6 3 3.5 3 5.5a7 7 0 1 1-14 0c0-1.153.433-2.294 1-3a2.5 2.5 0 0 0 2.5 2.5z" />
+  </svg>
+);
+
+export const WarningIcon = () => (
+  <svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true" {...stroke} strokeWidth={1.8}>
+    <path d="M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0Z" />
+    <path d="M12 9v4.5M12 17.2v.1" />
+  </svg>
+);
+
 export const SpringIcon = () => (
   <svg width="15" height="15" viewBox="0 0 24 24" aria-hidden="true" {...stroke}>
     <circle cx="12" cy="12" r="2.4" />
