@@ -79,8 +79,10 @@ export class QrTreeScene {
       powerPreference: 'high-performance',
     });
     this.renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
-    this.renderer.shadowMap.enabled = true;
-    this.renderer.shadowMap.type = THREE.PCFShadowMap;
+    // Verified by pixel-diff: the scene renders byte-identically with shadows
+    // on or off, so the 2048x2048 shadow pass would only cost a full extra
+    // depth render every frame. Nothing casts that reads, so it stays off.
+    this.renderer.shadowMap.enabled = false;
     this.scene.background = new THREE.Color(palette.ground);
 
     this.ambient = new THREE.AmbientLight(0xffffff, 0.62);
@@ -361,7 +363,6 @@ export class QrTreeScene {
     this.key.intensity = lerp(1.15, 0.14, t);
     this.ambient.intensity = lerp(0.62, 2.45, t);
     this.hemi.intensity = lerp(0.5, 0.18, t);
-    this.key.castShadow = t < 0.6;
     this.key.position.set(-60, 120, 70).add(this.target);
     this.key.target.position.copy(this.target);
     this.key.target.updateMatrixWorld();

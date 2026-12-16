@@ -40,7 +40,7 @@ export function buildCanopy(qr: QrMatrix, palette: Palette, species: Species): C
   const branchGeo = new THREE.CylinderGeometry(0.42, 1, 1, 6, 1);
   const branchMat = new THREE.MeshLambertMaterial();
   const branches = new THREE.InstancedMesh(branchGeo, branchMat, model.branches.length);
-  branches.castShadow = true;
+  branches.castShadow = false;
 
   const m = new THREE.Matrix4();
   model.branches.forEach((b, i) => branches.setMatrixAt(i, branchMatrix(b, m)));
@@ -62,7 +62,7 @@ export function buildCanopy(qr: QrMatrix, palette: Palette, species: Species): C
     const fruitGeo = new THREE.SphereGeometry(0.5, 8, 6);
     const fruitMat = new THREE.MeshLambertMaterial({ color: 0xffaa33 });
     fruits = new THREE.InstancedMesh(fruitGeo, fruitMat, fruitCount);
-    fruits.castShadow = true;
+    fruits.castShadow = false;
     fruits.renderOrder = 1;
     
     const rngFruit = makeRng(seed ^ 0xffa500);
@@ -97,7 +97,7 @@ export function buildCanopy(qr: QrMatrix, palette: Palette, species: Species): C
   const leafGeo = new THREE.BoxGeometry(1, 1, 1);
   const leafMat = new THREE.MeshLambertMaterial();
   const leaves = new THREE.InstancedMesh(leafGeo, leafMat, leafCount);
-  leaves.castShadow = true;
+  leaves.castShadow = false;
   leaves.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
   group.add(leaves);
 
@@ -217,7 +217,7 @@ export function buildCanopy(qr: QrMatrix, palette: Palette, species: Species): C
       branches.setMatrixAt(i, mat4);
     }
     branches.instanceMatrix.needsUpdate = true;
-    branches.castShadow = k > 0.4;
+    branches.castShadow = false;
   };
 
   const setMorph = (t: number, time: number) => {
