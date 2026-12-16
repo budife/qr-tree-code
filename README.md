@@ -4,7 +4,7 @@ An isometric 3D tree whose plot is a scannable QR code. Type a link, grow a tree
 
 ![The tree and its revealed code](docs/tree.png)
 
-Live: https://budd.my.id/qr/
+Live: https://qr.budd.my.id/
 
 ## Features
 

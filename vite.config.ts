@@ -17,7 +17,7 @@ function preloadHeavyChunks(): Plugin {
     transformIndexHtml(html) {
       if (!files.length) return html
       const tags = files
-        .map((file) => `    <link rel="modulepreload" crossorigin href="/qr/${file}">`)
+        .map((file) => `    <link rel="modulepreload" crossorigin href="/${file}">`)
         .join('\n')
       return html.replace('</head>', `${tags}\n  </head>`)
     },
@@ -26,8 +26,6 @@ function preloadHeavyChunks(): Plugin {
 
 // https://vite.dev/config/
 export default defineConfig({
-  // Disajikan sebagai path di domain utama (budd.my.id/qr), bukan subdomain.
-  // base wajib supaya asset di-request ke /qr/assets/... bukan /assets/...
-  base: '/qr/',
+  base: '/',
   plugins: [react(), preloadHeavyChunks()],
 })

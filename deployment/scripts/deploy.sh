@@ -24,4 +24,4 @@ npm --prefix "$ROOT" run build
 
 TITLE="$(docker exec qr cat /usr/share/nginx/html/index.html | grep -o '<title>[^<]*' | head -1)"
 echo "Container sekarang menyajikan: $TITLE"
-echo "Selesai. Cek: curl -s https://budd.my.id/qr/ | grep -i '<title>'"
+echo "Selesai. Cek: curl -s https://qr.budd.my.id/ | grep -i '<title>'"

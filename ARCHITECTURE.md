@@ -22,4 +22,4 @@ Static React app, no backend. React 19 + TypeScript + Vite 8; three.js for the s
 
 ## Runtime
 
-Nginx Proxy Manager terminates SSL on `budd.my.id` and proxies `budd.my.id/qr/` to the `qr` container on the internal `proxy` network. The container serves `dist/` as static files. See [DEPLOYMENT.md](DEPLOYMENT.md).
+Nginx Proxy Manager terminates SSL on `qr.budd.my.id` and proxies the root path to the `qr` container on the internal `proxy` network. The container serves `dist/` as static files. See [DEPLOYMENT.md](DEPLOYMENT.md).
