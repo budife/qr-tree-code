@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { moduleToWorld, QUIET_ZONE, type QrMatrix } from './qr';
-import { CELL, HEDGE_RING } from './constants';
+import { CELL, HEDGE_RING_WORLD } from './constants';
 import { makeRng } from './rng';
 import type { Palette } from './palette';
 
@@ -9,6 +9,8 @@ export interface PlotMeshes {
   tiles: THREE.InstancedMesh;
   hedge: THREE.InstancedMesh;
   slab: THREE.Mesh;
+  /** Rewrites tile positions/colours for a new matrix (same module count). */
+  setQr: (qr: QrMatrix, palette: Palette) => void;
   applyPalette: (p: Palette) => void;
 }
 
@@ -16,10 +18,14 @@ export interface PlotMeshes {
  * The ground plot *is* the code: every module is a tile, dark ones sit slightly
  * proud so the pattern reads even before the canopy settles into it.
  */
-export function buildPlot(qr: QrMatrix, palette: Palette): PlotMeshes {
+export function buildPlot(
+  qr: QrMatrix,
+  palette: Palette,
+  cell: number = CELL,
+): PlotMeshes {
   const group = new THREE.Group();
-  const plotUnits = qr.plot * CELL;
-  const rimUnits = plotUnits + HEDGE_RING * 2 * CELL;
+  const plotUnits = qr.plot * cell;
+  const rimUnits = plotUnits + HEDGE_RING_WORLD * 2;
 
   // ---- base slab -------------------------------------------------------
   const slabGeo = new THREE.BoxGeometry(rimUnits, 0.9, rimUnits);
@@ -30,7 +36,7 @@ export function buildPlot(qr: QrMatrix, palette: Palette): PlotMeshes {
   group.add(slab);
 
   // ---- module tiles ----------------------------------------------------
-  const tileGeo = new THREE.BoxGeometry(CELL, 0.3, CELL);
+  const tileGeo = new THREE.BoxGeometry(cell, 0.3, cell);
   // Colour comes from instanceColor alone; setting vertexColors would define
   // USE_COLOR and multiply by a missing per-vertex attribute (i.e. black).
   const tileMat = new THREE.MeshLambertMaterial();
@@ -51,7 +57,7 @@ export function buildPlot(qr: QrMatrix, palette: Palette): PlotMeshes {
       const dark = inside ? qr.dark[qy * qr.size + qx] : false;
       darkFlags[i] = dark;
 
-      const { x, z } = moduleToWorld(px, py, qr.plot, CELL);
+      const { x, z } = moduleToWorld(px, py, qr.plot, cell);
       // Dark modules stand a little proud of the light field.
       m.makeTranslation(x, dark ? -0.06 : -0.14, z);
       tiles.setMatrixAt(i, m);
@@ -74,9 +80,28 @@ export function buildPlot(qr: QrMatrix, palette: Palette): PlotMeshes {
     paintHedge(hedge, p);
   };
 
+  const setQr = (next: QrMatrix, palette: Palette) => {
+    if (next.plot !== qr.plot) throw new Error('setQr requires the same module count');
+    for (let py = 0; py < next.plot; py++) {
+      for (let px = 0; px < next.plot; px++) {
+        const qx = px - QUIET_ZONE;
+        const qy = py - QUIET_ZONE;
+        const inside = qx >= 0 && qy >= 0 && qx < next.size && qy < next.size;
+        const k = py * next.plot + px;
+        darkFlags[k] = inside ? next.dark[qy * next.size + qx] : false;
+
+        const { x, z } = moduleToWorld(px, py, next.plot, cell);
+        m.makeTranslation(x, darkFlags[k] ? -0.06 : -0.14, z);
+        tiles.setMatrixAt(k, m);
+      }
+    }
+    tiles.instanceMatrix.needsUpdate = true;
+    applyPalette(palette);
+  };
+
   applyPalette(palette);
 
-  return { group, tiles, hedge, slab, applyPalette };
+  return { group, tiles, hedge, slab, setQr, applyPalette };
 }
 
 const HEDGE_BLADES = 1800;
@@ -114,6 +139,8 @@ function buildHedge(plotUnits: number, rimUnits: number, palette: Palette) {
 
     e.set((rng() - 0.5) * 0.5, rng() * Math.PI, (rng() - 0.5) * 0.5);
     q.setFromEuler(e);
+    // Heights are in metres, so a longer ground (bigger QR) must not make the
+    // hedge taller than it needs to be.
     scl.set(1, 0.7 + rng() * 1.1, 1);
     m.compose(pos, q, scl);
     mesh.setMatrixAt(k, m);

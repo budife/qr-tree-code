@@ -22,11 +22,13 @@ export interface Weather {
 }
 
 /** Rain and fire particle systems that fade when tree becomes QR code. */
-export function buildWeather(qr: QrMatrix): Weather {
+export function buildWeather(qr: QrMatrix, cell: number = 0.45): Weather {
   const group = new THREE.Group();
   const rng = makeRng(0xc1000d);
-  const spread = qr.plot * 0.6;
-  const ceiling = qr.plot * 0.85;
+  // Spread scales with the cell so the weather envelope stays fixed in world
+  // units when a longer link needs a finer QR grid.
+  const spread = qr.plot * cell * 0.6;
+  const ceiling = qr.plot * cell * 0.85;
 
   let fireIntensity = 0.0; // 0-1, fades in on ignition, fades when rain falls on fire
   let rainIntensity = 0.0; // 0-1, fades in when rain active, fades out when rain off

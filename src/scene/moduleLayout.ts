@@ -24,22 +24,31 @@ const BLEED_TOLERANCE = 0.55;    // max bleed as fraction of CELL
  * laid out as a flat 3x2 grid at a single uniform height. Keeping the run flat
  * and evenly lit is what makes each module binarise cleanly for a scanner.
  */
-export function leafTarget(qr: QrMatrix, index: number): LeafTarget {
-  const cell = qr.darkCells[Math.floor(index / LEAVES_PER_MODULE)];
+export function leafTarget(
+  qr: QrMatrix,
+  index: number,
+  cellSize: number = CELL,
+): LeafTarget {
+  const module = qr.darkCells[Math.floor(index / LEAVES_PER_MODULE)];
   const slot = index % LEAVES_PER_MODULE;
   const gx = (slot % 3) - 1;
   const gz = Math.floor(slot / 3) - 0.5;
 
-  const { x, z } = moduleToWorld(cell.x + QUIET_ZONE, cell.y + QUIET_ZONE, qr.plot, CELL);
+  const { x, z } = moduleToWorld(
+    module.x + QUIET_ZONE,
+    module.y + QUIET_ZONE,
+    qr.plot,
+    cellSize,
+  );
 
   return {
-    x: x + gx * CELL * LEAF_GRID_SCALE,
+    x: x + gx * cellSize * LEAF_GRID_SCALE,
     y: MODULE_HEIGHT / 2,
-    z: z + gz * CELL * LEAF_GRID_SCALE_Z,
+    z: z + gz * cellSize * LEAF_GRID_SCALE_Z,
     // Slightly oversized so neighbours knit together without a visible gap.
-    sx: LEAF_SX * CELL,
+    sx: LEAF_SX * cellSize,
     sy: MODULE_HEIGHT,
-    sz: LEAF_SZ * CELL,
+    sz: LEAF_SZ * cellSize,
   };
 }
 

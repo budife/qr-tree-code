@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { growTree, branchMatrix, type TreeModel } from './tree';
 import { type QrMatrix } from './qr';
 import { leafTarget, leafCountFor } from './moduleLayout';
-import { LEAVES_PER_MODULE } from './constants';
+import { CELL, LEAVES_PER_MODULE } from './constants';
 import { hashString, makeRng, clamp01, smoothstep } from './rng';
 import type { Palette } from './palette';
 import type { Species } from './species';
@@ -24,13 +24,16 @@ export interface Canopy {
  * Builds the tree and, for every leaf, the module cell it flies down to.
  * Leaf count is derived from the code so each dark module ends up evenly packed.
  */
-export function buildCanopy(qr: QrMatrix, palette: Palette, species: Species): Canopy {
+export function buildCanopy(qr: QrMatrix, palette: Palette, species: Species, cell: number = 0.45): Canopy {
   const seed = hashString(qr.text);
   const rng = makeRng(seed ^ 0x9e3779b9);
 
   const darkCells = qr.darkCells;
   const leafCount = leafCountFor(qr);
-  const treeHeight = qr.plot * species.heightFactor;
+  // Height keeps its old ratio to the ground footprint (qr.plot * CELL) so
+  // palms keep the same proportions, and stay constant when the QR version
+  // changes, since the ground itself is now fixed in world units.
+  const treeHeight = qr.plot * cell * (species.heightFactor / CELL);
 
   const model = growTree(seed, { height: treeHeight, leafCount, species });
 
@@ -121,7 +124,7 @@ export function buildCanopy(qr: QrMatrix, palette: Palette, species: Species): C
     spin[i * 3 + 1] = rng() * Math.PI;
     spin[i * 3 + 2] = rng() * Math.PI;
 
-    const target = leafTarget(qr, i);
+    const target = leafTarget(qr, i, cell);
     qrPos[i * 3] = target.x;
     qrPos[i * 3 + 1] = target.y;
     qrPos[i * 3 + 2] = target.z;

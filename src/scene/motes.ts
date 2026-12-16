@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { makeRng } from './rng';
+import { CELL } from './constants';
 import type { QrMatrix } from './qr';
 import type { Palette } from './palette';
 
@@ -13,10 +14,10 @@ export interface Motes {
 }
 
 /** Drifting petals/leaves that fall through the canopy while the tree is up. */
-export function buildMotes(qr: QrMatrix, palette: Palette): Motes {
+export function buildMotes(qr: QrMatrix, palette: Palette, cell: number = CELL): Motes {
   const rng = makeRng(0xfa11);
-  const spread = qr.plot * 0.5;
-  const ceiling = qr.plot * 0.72;
+  const spread = qr.plot * cell * 0.5;
+  const ceiling = qr.plot * cell * 0.72;
 
   const geo = new THREE.BoxGeometry(0.34, 0.1, 0.26);
   const mat = new THREE.MeshLambertMaterial({ transparent: true });

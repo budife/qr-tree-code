@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import { buildQr, moduleToWorld, QUIET_ZONE } from '../qr';
 import { leafTarget, leafCountFor, BLEED_LIMIT } from '../moduleLayout';
-import { LEAVES_PER_MODULE, CELL } from '../constants';
+import { HEDGE_RING_WORLD, LEAVES_PER_MODULE, cellForPlot } from '../constants';
 import { growTree } from '../tree';
 import { SPECIES, SPECIES_ORDER } from '../species';
 import { hashString, makeRng } from '../rng';
@@ -59,18 +59,37 @@ describe('buildQr', () => {
   });
 });
 
+describe('ground footprint', () => {
+  it('keeps the ground slab at the same world size regardless of QR size', () => {
+    const sizes = SAMPLES.map((text) => {
+      const qr = buildQr(text);
+      return qr.plot * cellForPlot(qr);
+    });
+    for (const size of sizes) expect(size).toBeCloseTo(sizes[0], 9);
+  });
+
+  it('keeps the hedge ring at a fixed world width regardless of QR size', () => {
+    const widths = SAMPLES.map((text) => {
+      buildQr(text);
+      return HEDGE_RING_WORLD * 2;
+    });
+    for (const width of widths) expect(width).toBeCloseTo(widths[0], 9);
+  });
+});
+
 describe('leaf targets', () => {
   it('gives every dark module exactly LEAVES_PER_MODULE leaves', () => {
     for (const text of SAMPLES) {
       const qr = buildQr(text);
-      const halfPlotWorld = (qr.plot * CELL) / 2;
+      const cell = cellForPlot(qr);
+      const halfPlotWorld = (qr.plot * cell) / 2;
       const perCell = new Map<string, number>();
 
       for (let i = 0; i < leafCountFor(qr); i++) {
-        const t = leafTarget(qr, i);
+        const t = leafTarget(qr, i, cell);
         // Recover the module this leaf landed on from its world position.
-        const mx = Math.floor((t.x + halfPlotWorld) / CELL);
-        const mz = Math.floor((t.z + halfPlotWorld) / CELL);
+        const mx = Math.floor((t.x + halfPlotWorld) / cell);
+        const mz = Math.floor((t.z + halfPlotWorld) / cell);
         const key = `${mx},${mz}`;
         perCell.set(key, (perCell.get(key) ?? 0) + 1);
       }
@@ -83,11 +102,12 @@ describe('leaf targets', () => {
   it('only ever lands leaves on dark modules, never the quiet zone', () => {
     for (const text of SAMPLES) {
       const qr = buildQr(text);
-      const halfPlotWorld = (qr.plot * CELL) / 2;
+      const cell = cellForPlot(qr);
+      const halfPlotWorld = (qr.plot * cell) / 2;
       for (let i = 0; i < leafCountFor(qr); i++) {
-        const t = leafTarget(qr, i);
-        const mx = Math.floor((t.x + halfPlotWorld) / CELL);
-        const mz = Math.floor((t.z + halfPlotWorld) / CELL);
+        const t = leafTarget(qr, i, cell);
+        const mx = Math.floor((t.x + halfPlotWorld) / cell);
+        const mz = Math.floor((t.z + halfPlotWorld) / cell);
 
         expect(mx).toBeGreaterThanOrEqual(QUIET_ZONE);
         expect(mz).toBeGreaterThanOrEqual(QUIET_ZONE);
@@ -103,11 +123,12 @@ describe('leaf targets', () => {
 
   it('keeps a module block inside its own cell (no bleed past ~5%)', () => {
     const qr = buildQr('https://example.com');
-    const halfPlotWorld = (qr.plot * CELL) / 2;
+    const cell = cellForPlot(qr);
+    const halfPlotWorld = (qr.plot * cell) / 2;
     for (let i = 0; i < leafCountFor(qr); i++) {
-      const t = leafTarget(qr, i);
-      const cx = Math.floor((t.x + halfPlotWorld) / CELL) * CELL - halfPlotWorld + CELL / 2;
-      const cz = Math.floor((t.z + halfPlotWorld) / CELL) * CELL - halfPlotWorld + CELL / 2;
+      const t = leafTarget(qr, i, cell);
+      const cx = Math.floor((t.x + halfPlotWorld) / cell) * cell - halfPlotWorld + cell / 2;
+      const cz = Math.floor((t.z + halfPlotWorld) / cell) * cell - halfPlotWorld + cell / 2;
       expect(Math.abs(t.x - cx) + t.sx / 2).toBeLessThanOrEqual(BLEED_LIMIT);
       expect(Math.abs(t.z - cz) + t.sz / 2).toBeLessThanOrEqual(BLEED_LIMIT);
     }
@@ -115,10 +136,11 @@ describe('leaf targets', () => {
 
   it('gives every module block the same height, so all top faces light equally', () => {
     const qr = buildQr('QR Tree Code');
+    const cell = cellForPlot(qr);
     const ys = new Set<number>();
     const heights = new Set<number>();
     for (let i = 0; i < leafCountFor(qr); i++) {
-      const t = leafTarget(qr, i);
+      const t = leafTarget(qr, i, cell);
       ys.add(t.y);
       heights.add(t.sy);
     }

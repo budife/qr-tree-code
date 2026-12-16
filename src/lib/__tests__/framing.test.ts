@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import { fitView, FIT_MARGIN, measureIsoExtent, isoAxes, baseCorners, type Vec3 } from '../framing';
 import { buildQr } from '../../scene/qr';
-import { CELL, HEDGE_RING, ISO_AZIMUTH, ISO_ELEVATION } from '../../scene/constants';
+import { HEDGE_RING, ISO_AZIMUTH, ISO_ELEVATION, cellForPlot } from '../../scene/constants';
 
 const viewport = { width: 420, height: 800, dockPx: 200 };
 
@@ -21,7 +21,8 @@ describe('fitView', () => {
 
   it('frames real short and long payloads at the same scale', () => {
     const scale = (text: string) => {
-      const rim = (buildQr(text).plot + HEDGE_RING * 2) * CELL;
+      const qr = buildQr(text);
+      const rim = (qr.plot + HEDGE_RING * 2) * cellForPlot(qr);
       return fitView(rim / 2, rim / 2, viewport).half / rim;
     };
     expect(scale('https://a.co')).toBeCloseTo(scale('https://example.com/a/very/long/path/with/many/segments'), 6);

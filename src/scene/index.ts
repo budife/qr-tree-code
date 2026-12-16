@@ -4,7 +4,7 @@ import { buildPlot, type PlotMeshes } from './plot';
 import { buildCanopy, type Canopy } from './canopy';
 import { buildMotes, type Motes } from './motes';
 import { buildWeather, type Weather, type WeatherType } from './weather';
-import { CELL, HEDGE_RING, ISO_AZIMUTH, ISO_ELEVATION, TOP_ELEVATION } from './constants';
+import { HEDGE_RING_WORLD, ISO_AZIMUTH, ISO_ELEVATION, TOP_ELEVATION, cellForPlot } from './constants';
 import { clamp01, lerp, easeInOutCubic } from './rng';
 import { shouldRenderFrame, shouldUpdateCamera } from '../lib/frame';
 import { fitView, measureIsoExtent, type Vec3 } from '../lib/framing';
@@ -109,7 +109,8 @@ export class QrTreeScene {
 
   private build(text: string) {
     this.qr = buildQr(text);
-    
+    const cell = cellForPlot(this.qr);
+
     // Build plot only on first run or if QR size changed
     if (!this.plot || this.qr.plot !== this.prevPlotSize) {
       if (this.plot) {
@@ -122,21 +123,22 @@ export class QrTreeScene {
           mat?.dispose();
         });
       }
-      this.plot = buildPlot(this.qr, this.palette);
+      this.plot = buildPlot(this.qr, this.palette, cell);
       this.world.add(this.plot.group);
       this.prevPlotSize = this.qr.plot;
     } else {
-      // Same plot size — just update module colours for new text
-      this.plot.applyPalette(this.palette);
+      // Same module count — rewrite tile positions and colours for the new
+      // matrix. Recolouring alone would keep the old dark/light pattern.
+      this.plot.setQr(this.qr, this.palette);
     }
 
-    this.canopy = buildCanopy(this.qr, this.palette, this.species);
-    this.motes = buildMotes(this.qr, this.palette);
-    this.weather = buildWeather(this.qr);
+    this.canopy = buildCanopy(this.qr, this.palette, this.species, cell);
+    this.motes = buildMotes(this.qr, this.palette, cell);
+    this.weather = buildWeather(this.qr, cell);
     this.weather.setType(this.weatherType);
     this.world.add(this.canopy.group, this.motes.points, this.weather.group);
 
-    const rim = (this.qr.plot + HEDGE_RING * 2) * CELL;
+    const rim = this.qr.plot * cell + HEDGE_RING_WORLD * 2;
     this.rimUnits = rim;
     this.measureIsoFraming();
 
