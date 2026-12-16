@@ -176,101 +176,202 @@ function growConifer(seed: number, opts: GrowOptions): TreeModel {
 }
 
 /**
- * Oil palm (Elaeis guineensis): single trunk + crown of arching fronds.
- * Each frond = rachis (midrib) + 100-350 pinnae leaflets along it.
+ * Oil palm (Elaeis guineensis): single ringed trunk, crown of arching fronds.
+ *
+ * A frond is a petiole (bare stalk) followed by a rachis that curves from
+ * steeply upright at the base to drooping at the tip. Pinnae (leaflets) run in
+ * pairs down the rachis, swept forward toward the tip and drooping more as they
+ * approach it. Each leaflet is drawn as a run of small cubes, which keeps the
+ * voxel look while still reading as a feather rather than a solid sheet.
  */
 function growPalm(seed: number, opts: GrowOptions): TreeModel {
   const sp = opts.species;
   const rng = makeRng(seed);
   const branches: Branch[] = [];
-  
+  const leaves: THREE.Vector3[] = [];
+  const leafScales: number[] = [];
+
   const height = opts.height;
   const trunkR = opts.height * sp.trunkRadius;
-  const frondCount = 25 + Math.floor(rng() * 15); // 25-40 fronds (real range 20-40)
-  const crownBase = height * 0.88; // crown starts at 88% height
-  
-  // Trunk segments
+
+  // --- trunk: near-straight, gently tapering, flared at the base ----------
+  // The trunk stops where the crown begins; fronds sprout from that point.
+  const crownAt = height * 0.9;
   const trunkSegs = 12;
+  const sway = 0.03 * height;
+
+  const trunkAt = (t: number) =>
+    new THREE.Vector3(
+      Math.sin(t * 1.5) * sway * t,
+      crownAt * t,
+      Math.cos(t * 1.1) * sway * 0.4 * t,
+    );
+
   for (let i = 0; i < trunkSegs; i++) {
-    const y0 = (height * i) / trunkSegs;
-    const y1 = (height * (i + 1)) / trunkSegs;
-    const lean = 0.02 * height;
+    const t0 = i / trunkSegs;
+    const t1 = (i + 1) / trunkSegs;
+    // Alternating radius gives the stepped leaf-scar rings a palm trunk has.
+    const ring = i % 2 === 0 ? 1.08 : 0.94;
+    const r0 = trunkR * (1 - 0.22 * t0) * (i === 0 ? 1.5 : 1) * ring;
+    const r1 = trunkR * (1 - 0.22 * t1) * ring;
     branches.push({
-      start: new THREE.Vector3(Math.sin(i * 0.5) * lean * 0.04, y0, 0),
-      end: new THREE.Vector3(Math.sin((i + 1) * 0.5) * lean * 0.04, y1, 0),
-      radius: trunkR * (1 - (i / trunkSegs) * 0.2), // slight taper
+      start: trunkAt(t0),
+      end: trunkAt(t1),
+      radius: (r0 + r1) * 0.5,
       depth: i === 0 ? 0 : 1,
     });
   }
-  
-  // Fronds: arching rachis from crown base
-  const goldenAngle = 137.5 * (Math.PI / 180); // Fibonacci spiral
-  for (let f = 0; f < frondCount; f++) {
-    const age = f / frondCount; // 0 = youngest (center), 1 = oldest
-    const y = crownBase + (height - crownBase) * (1 - age * 0.6); // younger = higher
-    const azimuth = f * goldenAngle; // spiral phyllotaxis
-    
-    // Rachis: starts erect (young) or arching outward (mature)
-    const archAngle = age < 0.3 ? lerp(0.1, 0.3, age / 0.3) : lerp(0.3, 1.1, (age - 0.3) / 0.7);
-    const rachisLen = lerp(20, 28, rng()); // very long fronds, 20-28m
-    
-    const endX = Math.cos(azimuth) * Math.sin(archAngle) * rachisLen;
-    const endY = y + Math.cos(archAngle) * rachisLen;
-    const endZ = Math.sin(azimuth) * Math.sin(archAngle) * rachisLen;
-    
-    branches.push({
-      start: new THREE.Vector3(0, y, 0),
-      end: new THREE.Vector3(endX, endY, endZ),
-      radius: trunkR * 0.15, // rachis thinner than trunk
-      depth: 2, // frond rachis
-    });
+
+  // --- fronds: petiole + arching rachis ----------------------------------
+  const frondCount = 12 + Math.floor(rng() * 3); // 12-14 fronds
+  const frondLen = height * lerp(0.35, 0.45, rng());
+  const rachisSegs = 5;
+  const petiole = 0.16; // bare fraction at the base of each frond
+  const goldenAngle = Math.PI * (3 - Math.sqrt(5));
+
+  /** Per-frond frame, kept so pinnae can reuse the exact curve. */
+  interface Frond {
+    az: number;
+    age: number;
+    /** Curve samples from the crown out to the tip. */
+    pts: THREE.Vector3[];
   }
-  
-  // Pinnae leaflets scattered along rachis branches
-  const leaves: THREE.Vector3[] = [];
-  const leafScales: number[] = [];
-  const rachises = branches.filter(b => b.depth === 2);
-  const pinnaePerRachis = Math.floor(opts.leafCount / rachises.length);
-  
-  for (const rachis of rachises) {
-    const dir = rachis.end.clone().sub(rachis.start).normalize();
-    const right = new THREE.Vector3(-dir.z, 0, dir.x).normalize(); // perpendicular in XZ
-    
-    for (let p = 0; p < pinnaePerRachis; p++) {
-      // Pinnae along rachis (skip base 10%)
-      const t = 0.1 + (p / pinnaePerRachis) * 0.9;
-      const pos = rachis.start.clone().lerp(rachis.end, t);
-      
-      // Pinnae alternate sides + slight droop (longer leaflets like coconut)
-      const side = (p % 2) * 2 - 1; // -1 or 1
-      const pinnaeLen = lerp(1.2, 2.0, rng()); // long pinnae, like a coconut palm
-      const droop = 0.25 + t * 0.35; // more droop toward tip
-      
-      leaves.push(new THREE.Vector3(
-        pos.x + right.x * side * pinnaeLen,
-        pos.y - droop,
-        pos.z + right.z * side * pinnaeLen,
-      ));
-      leafScales.push(lerp(0.5, 0.75, rng())); // broad leaflets
+  const fronds: Frond[] = [];
+  const rachisBranches: Branch[] = [];
+
+  for (let f = 0; f < frondCount; f++) {
+    const age = f / Math.max(frondCount - 1, 1); // 0 = youngest, 1 = oldest
+    const az = f * goldenAngle + (rng() - 0.5) * 0.22;
+    // A small per-frond ring offset and height jitter keep the crown from
+    // reading as a mathematically symmetric starburst.
+    const ring = 0.05 * height * rng();
+    const root = trunkAt(0.9).add(
+      new THREE.Vector3(
+        Math.cos(az) * ring,
+        0.02 * height * (1 - age) + 0.01 * height * rng(),
+        Math.sin(az) * ring,
+      ),
+    );
+
+    // Elevation of the rachis, measured from horizontal: young fronds point up
+    // and stop just below horizontal, old ones arch over and hang down.
+    // Young fronds leave the crown pointing up and only level off; old fronds
+    // arch over and hang their tips well below the crown.
+    const elevStart = lerp(0.95, 0.45, age) + (rng() - 0.5) * 0.2;
+    const elevEnd = lerp(-0.15, -1.85, age) - 0.2 * rng();
+    const step = frondLen / rachisSegs;
+
+    const pts: THREE.Vector3[] = [root.clone()];
+    const dirs: THREE.Vector3[] = [];
+    for (let s = 0; s <= rachisSegs; s++) {
+      const t = s / rachisSegs;
+      // The arc eases in, so the frond leaves the crown steep and turns over
+      // gradually instead of kinking at the tip.
+      const elev = elevStart + (elevEnd - elevStart) * Math.pow(t, 1.15);
+      const dir = new THREE.Vector3(
+        Math.cos(az) * Math.cos(elev),
+        Math.sin(elev),
+        Math.sin(az) * Math.cos(elev),
+      ).normalize();
+      dirs.push(dir);
+      if (s === rachisSegs) break;
+      pts.push(pts[s].clone().addScaledVector(dir, step));
+    }
+
+    // The rachis only gets geometry past the bare petiole; the visible stalk
+    // is what sells the frond silhouette at a glance.
+    const petiolePts = Math.max(1, Math.round(rachisSegs * petiole));
+    for (let s = petiolePts; s < rachisSegs; s++) {
+      const t = s / rachisSegs;
+      const b: Branch = {
+        start: pts[s].clone(),
+        end: pts[s + 1].clone(),
+        radius: trunkR * 0.1 * (1 - t * 0.55),
+        depth: 2,
+      };
+      branches.push(b);
+      rachisBranches.push(b);
+    }
+
+    fronds.push({ az, age, pts });
+  }
+
+  // --- pinnae: paired leaflets in a forward-swept V ----------------------
+  // Budget the leaves exactly: pairs of leaflets, each a short run of cubes,
+  // spread over the fronds. The leftover is spread one cube at a time so the
+  // canopy instance buffer never comes up short or over.
+  const cubesPerLeaflet = 4;
+  const frondPairs = Math.max(2, Math.floor(opts.leafCount / (cubesPerLeaflet * 2 * frondCount)));
+  let budget = opts.leafCount - frondPairs * cubesPerLeaflet * 2 * frondCount;
+  let frondIndex = 0;
+
+  for (const frond of fronds) {
+    const { az, age, pts } = frond;
+    const lateral = new THREE.Vector3(-Math.sin(az), 0, Math.cos(az)).normalize();
+    // Hand the remainder to the first fronds so no single one looks bare.
+    const extra = frondIndex < budget ? 1 : 0;
+    if (frondIndex < budget) budget -= 1;
+    frondIndex += 1;
+    const leaflets = Math.max(1, frondPairs + extra);
+    const span = 1 - petiole;
+
+    for (let p = 0; p < leaflets; p++) {
+      const u = 0.08 + (p / (leaflets - 1)) * 0.92; // along the rachis
+      const t = petiole + u * span; // along the whole frond
+      const seg = Math.min(rachisSegs - 1, Math.floor(t * rachisSegs));
+      const local = t * rachisSegs - seg;
+      const origin = pts[seg].clone().lerp(pts[seg + 1], local);
+      const along = pts[seg + 1].clone().sub(pts[seg]).normalize();
+
+      // Leaflets are longest around the middle of the rachis.
+      const shape = Math.sin(Math.PI * Math.pow(u, 0.85));
+      const len = lerp(0.2, 0.3, shape) * frondLen * lerp(0.9, 1.1, rng());
+
+      for (const side of [-1, 1]) {
+        // Leaflets stand out sideways from the rachis, angled a little toward
+        // the tip. Sweeping them mostly forward is what made an earlier pass
+        // read as a solid strip instead of a feather.
+        const sweep = lerp(0.22, 0.62, u);
+        const dir = lateral
+          .clone()
+          .multiplyScalar(side * Math.cos(sweep))
+          .addScaledVector(along, Math.sin(sweep))
+          .normalize();
+        // The whole frond droops, and each leaflet droops along its own length.
+        const droop = (0.05 + 0.42 * u) * (0.5 + 0.5 * age) * len;
+
+        for (let c = 0; c < cubesPerLeaflet; c++) {
+          // Even steps, tip included, so the leaflet is a continuous barb.
+          const f = 0.18 + (c / (cubesPerLeaflet - 1)) * 0.82;
+          const at = origin.clone().addScaledVector(dir, len * f);
+          at.y -= droop * f * f;
+          leaves.push(at);
+          leafScales.push(lerp(0.34, 0.2, f) * lerp(0.88, 1.12, rng()));
+        }
+      }
     }
   }
-  
-  // Pad to exact leafCount (rounding loss from floor)
-  while (leaves.length < opts.leafCount && rachises.length > 0) {
-    const rachis = rachises[Math.floor(rng() * rachises.length)];
-    const t = 0.5 + rng() * 0.4;
-    const pos = rachis.start.clone().lerp(rachis.end, t);
-    const dir = rachis.end.clone().sub(rachis.start).normalize();
-    const right = new THREE.Vector3(-dir.z, 0, dir.x).normalize();
-    const side = (leaves.length % 2) * 2 - 1;
-    leaves.push(new THREE.Vector3(
-      pos.x + right.x * side * 0.8,
-      pos.y - 0.2,
-      pos.z + right.z * side * 0.8,
-    ));
-    leafScales.push(0.45);
+
+  // Exact-count guard: trim any overshoot, then top up from the rachis stubs
+  // so the canopy instance buffer always matches `opts.leafCount`.
+  if (leaves.length > opts.leafCount) {
+    leaves.length = opts.leafCount;
+    leafScales.length = opts.leafCount;
   }
-  
+  while (leaves.length < opts.leafCount && rachisBranches.length > 0) {
+    const r = rachisBranches[Math.floor(rng() * rachisBranches.length)];
+    const at = r.start.clone().lerp(r.end, rng());
+    const side = leaves.length % 2 === 0 ? 1 : -1;
+    leaves.push(
+      new THREE.Vector3(
+        at.x + Math.cos(rng() * Math.PI * 2) * side * 0.12,
+        at.y - 0.1,
+        at.z + Math.sin(rng() * Math.PI * 2) * side * 0.12,
+      ),
+    );
+    leafScales.push(0.22);
+  }
+
   const treeHeight = branches.reduce((m, b) => Math.max(m, b.end.y), 0);
   return {
     branches,

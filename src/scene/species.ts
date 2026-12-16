@@ -125,23 +125,23 @@ export const SPECIES: Record<SpeciesId, Species> = {
   palm: {
     id: 'palm',
     label: 'Palm',
-    heightFactor: 0.45,
+    heightFactor: 0.95,
     trunkFraction: 0.55,
-    trunkRadius: 0.26,
+    trunkRadius: 0.06,
     maxDepth: 3,
-    forkChance: 0.01,          // almost no branching; single leader
-    spread: [1.4, 1.7],        // fronds spread sideways
+    forkChance: 0.01,
+    spread: [1.4, 1.7],
     lengthDecay: [0.60, 0.75],
     radiusDecay: 0.52,
-    upBiasLow: 0.08,           // leader lurus
-    upBiasHigh: -0.32,         // fronds droop at the crown
+    upBiasLow: 0.08,
+    upBiasHigh: -0.32,
     leader: true,
-    leafFromDepth: 8,          // foliage only at the crown
-    leafAlong: [0.65, 1],      // leaves at frond tips only
-    cluster: [0.68, 1.5],      // large fronds
-    clusterYScale: 0.68,       // curved droop
-    leafSize: [0.42, 0.72],    // smaller leaves
-    taper: 0.78,               // sharp crown
+    leafFromDepth: 8,
+    leafAlong: [0.65, 1],
+    cluster: [0.68, 1.5],
+    clusterYScale: 0.68,
+    leafSize: [0.42, 0.72],
+    taper: 0.78,
     bark: { bark: '#8a7a62', barkDark: '#5d5040' },
   },
 };
